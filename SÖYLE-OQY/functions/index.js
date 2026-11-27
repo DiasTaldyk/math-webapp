@@ -1,4 +1,4 @@
-const crypto = require('crypto');
+﻿const crypto = require('crypto');
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { defineSecret } = require('firebase-functions/params');
 const { initializeApp } = require('firebase-admin/app');
@@ -7,7 +7,7 @@ const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 
 initializeApp();
 const db = getFirestore();
-const BOT_TOKEN = defineSecret('TELEGRAM_BOT_TOKEN');
+const BOT_TOKEN = defineSecret('9057595641:AAEoYZJcv3FN3cq5u1hjl6r1x081XLjSvDU');
 const REGION = 'us-central1';
 
 function verifyTelegramInitData(initData, botToken) {
