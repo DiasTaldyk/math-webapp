@@ -26,32 +26,75 @@ button:disabled{opacity:.55;cursor:wait}.status{margin-top:15px;padding:13px;bor
 </main>
 <script src="./firebase-config.js"></script>
 <script>
-const $=id=>document.getElementById(id), btn=$("registerBtn"), statusBox=$("status");
-let initData="",tgUser=null;
-function status(msg,type=""){statusBox.textContent=msg;statusBox.className="status "+type;}
-function start(){
- const tg=window.Telegram?.WebApp;
- if(!tg){$("telegramId").textContent="Telegram ортасы табылмады";status("Бұл бетті Telegram Mini App ішінен ашыңыз.","bad");return;}
- tg.ready();tg.expand();initData=tg.initData||"";tgUser=tg.initDataUnsafe?.user||null;
- if(!initData||!tgUser?.id){$("telegramId").textContent="ID алынбады";status("Telegram ID анықталмады. Боттың Mini App батырмасы арқылы қайта ашыңыз.","bad");return;}
- $("telegramId").textContent=String(tgUser.id);
- $("telegramName").textContent=[tgUser.first_name,tgUser.last_name].filter(Boolean).join(" ")||tgUser.username||"Telegram қолданушысы";
- btn.disabled=false;status("Telegram ID сәтті алынды. Енді тіркеуге болады.","ok");
+const $ = (id) => document.getElementById(id);
+const btn = $("registerBtn");
+const statusBox = $("status");
+let initData = "";
+let tgUser = null;
+
+function status(msg, type = "") {
+  statusBox.textContent = msg;
+  statusBox.className = "status " + type;
 }
-btn.addEventListener("click",async()=>{
- if(!initData||!tgUser?.id)return;
- btn.disabled=true;btn.textContent="Тіркеліп жатыр...";status("Сервер Telegram қолтаңбасын тексеріп жатыр...");
- try{
-  if(!window.firebaseConfig)throw new Error("firebase-config.js ішінен firebaseConfig табылмады.");
-  if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);
-  const callable = firebase
-  .app()
-  .functions("us-central1")
-  .httpsCallable("bootstrapFirstTeacher");
-  const res=await callable({initData});
-  status(res.data?.message||"Басты админ тіркелді. Негізгі Mini App-қа қайта кіріңіз.","ok");
-  btn.textContent="Тіркеу аяқталды";
- }catch(e){console.error(e);status("Қате: "+(e.message||String(e))+(e.code?"\nКод: "+e.code:""),"bad");btn.disabled=false;btn.textContent="Қайта көру";}
+
+function start() {
+  const tg = window.Telegram?.WebApp;
+  if (!tg) {
+    $("telegramId").textContent = "Telegram ортасы табылмады";
+    status("Бұл бетті Telegram Mini App ішінен ашыңыз.", "bad");
+    return;
+  }
+  tg.ready();
+  tg.expand();
+  initData = tg.initData || "";
+  tgUser = tg.initDataUnsafe?.user || null;
+  if (!initData || !tgUser?.id) {
+    $("telegramId").textContent = "ID алынбады";
+    status("Telegram ID анықталмады. Боттың Mini App батырмасы арқылы қайта ашыңыз.", "bad");
+    return;
+  }
+  $("telegramId").textContent = String(tgUser.id);
+  $("telegramName").textContent =
+    [tgUser.first_name, tgUser.last_name].filter(Boolean).join(" ") ||
+    tgUser.username ||
+    "Telegram қолданушысы";
+  btn.disabled = false;
+  status("Telegram ID сәтті алынды. Енді тіркеуге болады.", "ok");
+}
+
+btn.addEventListener("click", async () => {
+  if (!initData || !tgUser?.id) return;
+  btn.disabled = true;
+  btn.textContent = "Тіркеліп жатыр...";
+  status("Сервер Telegram қолтаңбасын тексеріп жатыр...");
+  try {
+    if (!window.firebaseConfig) {
+      throw new Error("firebase-config.js ішінен firebaseConfig табылмады.");
+    }
+    if (!firebase.apps.length) {
+      firebase.initializeApp(window.firebaseConfig);
+    }
+    const callable = firebase
+      .app()
+      .functions("us-central1")
+      .httpsCallable("bootstrapFirstTeacher");
+    const res = await callable({ initData });
+    status(
+      res.data?.message || "Басты админ тіркелді. Негізгі Mini App-қа қайта кіріңіз.",
+      "ok"
+    );
+    btn.textContent = "Тіркеу аяқталды";
+  } catch (e) {
+    console.error(e);
+    status(
+      "Қате: " + (e.message || String(e)) + (e.code ? "\nКод: " + e.code : ""),
+      "bad"
+    );
+    btn.disabled = false;
+    btn.textContent = "Қайта көру";
+  }
 });
+
 start();
-</script></body></html>
+</script>
+</body></html>
