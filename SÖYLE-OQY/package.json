@@ -1,0 +1,7 @@
+{
+  "name": "soyle-oqy-phase1",
+  "private": true,
+  "scripts": {
+    "deploy": "firebase deploy --only hosting,functions,firestore:rules"
+  }
+}
