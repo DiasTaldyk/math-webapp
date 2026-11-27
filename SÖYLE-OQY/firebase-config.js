@@ -11,4 +11,4 @@ window.FIREBASE_CONFIG = {
 };
 
 // BotFather берген username, @ белгісінсіз.
-window.TELEGRAM_BOT_USERNAME = "PASTE_BOT_USERNAME";
+window.TELEGRAM_BOT_USERNAME = "balzhan_apai_bot";
