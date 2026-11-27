@@ -44,7 +44,10 @@ btn.addEventListener("click",async()=>{
  try{
   if(!window.firebaseConfig)throw new Error("firebase-config.js ішінен firebaseConfig табылмады.");
   if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);
-  const callable=firebase.app().functions().httpsCallable("bootstrapFirstTeacher");
+  const callable = firebase
+  .app()
+  .functions("us-central1")
+  .httpsCallable("bootstrapFirstTeacher");
   const res=await callable({initData});
   status(res.data?.message||"Басты админ тіркелді. Негізгі Mini App-қа қайта кіріңіз.","ok");
   btn.textContent="Тіркеу аяқталды";

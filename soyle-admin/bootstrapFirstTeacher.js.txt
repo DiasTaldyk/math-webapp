@@ -4,7 +4,13 @@
 const crypto = require("crypto");
 const TELEGRAM_BOT_TOKEN = defineSecret("TELEGRAM_BOT_TOKEN");
 
-exports.bootstrapFirstTeacher = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (request) => {
+exports.bootstrapFirstTeacher = onCall(
+  {
+    cors: true,
+    secrets: [TELEGRAM_BOT_TOKEN],
+    region: "us-central1"
+  },
+  async (request) => {
   const initData = request.data?.initData;
   if (!initData || typeof initData !== "string")
     throw new HttpsError("invalid-argument", "Telegram initData берілмеді.");
