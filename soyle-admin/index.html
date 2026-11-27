@@ -1,1 +1,54 @@
-
+<!doctype html>
+<html lang="kk">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SÖYLE & OQY AI — Басты админ</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-functions-compat.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:radial-gradient(circle at 15% 10%,#273d73,#11182d 48%,#090e1b);font-family:Arial,sans-serif;color:#f7f8ff}
+.panel{width:min(100%,480px);padding:28px;border:1px solid #ffffff20;border-radius:24px;background:#ffffff0d;box-shadow:0 25px 80px #0007}
+.logo{width:54px;height:54px;border-radius:17px;display:grid;place-items:center;background:linear-gradient(135deg,#8b5cf6,#38bdf8);font-size:25px;margin-bottom:18px}
+h1{font-size:23px;margin:0 0 8px}.sub{color:#b9c4dc;line-height:1.55;font-size:14px;margin:0 0 22px}
+.label{font-size:12px;color:#9eadd0;margin:18px 0 7px}.value{padding:14px 15px;background:#080e1d;border:1px solid #ffffff1b;border-radius:12px;font-size:16px;word-break:break-word}
+button{width:100%;border:0;border-radius:13px;padding:15px;margin-top:18px;background:linear-gradient(100deg,#8b5cf6,#4f8df7);color:white;font-weight:700;font-size:15px;cursor:pointer}
+button:disabled{opacity:.55;cursor:wait}.status{margin-top:15px;padding:13px;border-radius:12px;background:#ffffff0d;color:#dbe5ff;font-size:13px;line-height:1.5;white-space:pre-wrap}.hint{margin-top:18px;font-size:12px;line-height:1.55;color:#9eadd0}.ok{color:#86efac}.bad{color:#fca5a5}
+</style></head>
+<body><main class="panel">
+<div class="logo">✦</div><h1>Басты админді тіркеу</h1>
+<p class="sub">Telegram Mini App арқылы Telegram ID-ді анықтап, Firebase-тағы <b>teachers</b> коллекциясына алғашқы әкімші құжатын тіркеу.</p>
+<div class="label">Telegram ID</div><div class="value" id="telegramId">Анықталуда...</div>
+<div class="label">Telegram аккаунты</div><div class="value" id="telegramName">—</div>
+<button id="registerBtn" disabled>Басты админ ретінде тіркеу</button>
+<div class="status" id="status">Telegram деректері тексеріліп жатыр...</div>
+<p class="hint">Бұл бет сервердегі bootstrapFirstTeacher функциясын шақырады. teachers коллекциясында мұғалім бар болса, алғашқы админді қайта тіркеуге рұқсат берілмейді.</p>
+</main>
+<script src="./firebase-config.js"></script>
+<script>
+const $=id=>document.getElementById(id), btn=$("registerBtn"), statusBox=$("status");
+let initData="",tgUser=null;
+function status(msg,type=""){statusBox.textContent=msg;statusBox.className="status "+type;}
+function start(){
+ const tg=window.Telegram?.WebApp;
+ if(!tg){$("telegramId").textContent="Telegram ортасы табылмады";status("Бұл бетті Telegram Mini App ішінен ашыңыз.","bad");return;}
+ tg.ready();tg.expand();initData=tg.initData||"";tgUser=tg.initDataUnsafe?.user||null;
+ if(!initData||!tgUser?.id){$("telegramId").textContent="ID алынбады";status("Telegram ID анықталмады. Боттың Mini App батырмасы арқылы қайта ашыңыз.","bad");return;}
+ $("telegramId").textContent=String(tgUser.id);
+ $("telegramName").textContent=[tgUser.first_name,tgUser.last_name].filter(Boolean).join(" ")||tgUser.username||"Telegram қолданушысы";
+ btn.disabled=false;status("Telegram ID сәтті алынды. Енді тіркеуге болады.","ok");
+}
+btn.addEventListener("click",async()=>{
+ if(!initData||!tgUser?.id)return;
+ btn.disabled=true;btn.textContent="Тіркеліп жатыр...";status("Сервер Telegram қолтаңбасын тексеріп жатыр...");
+ try{
+  if(!window.firebaseConfig)throw new Error("firebase-config.js ішінен firebaseConfig табылмады.");
+  if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);
+  const callable=firebase.app().functions().httpsCallable("bootstrapFirstTeacher");
+  const res=await callable({initData});
+  status(res.data?.message||"Басты админ тіркелді. Негізгі Mini App-қа қайта кіріңіз.","ok");
+  btn.textContent="Тіркеу аяқталды";
+ }catch(e){console.error(e);status("Қате: "+(e.message||String(e))+(e.code?"\nКод: "+e.code:""),"bad");btn.disabled=false;btn.textContent="Қайта көру";}
+});
+start();
+</script></body></html>
