@@ -1,4 +1,4 @@
-// functions/index.js файлына қосыңыз.
+﻿// functions/index.js файлына қосыңыз.
 // Файлда admin, onCall, HttpsError, defineSecret импорттары бар және
 // admin.initializeApp() бір рет шақырылған болуы керек.
 const crypto = require("crypto");
@@ -21,7 +21,7 @@ exports.bootstrapFirstTeacher = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async 
 
   params.delete("hash");
   const checkString = [...params.entries()].sort(([a],[b]) => a.localeCompare(b))
-    .map(([k,v]) => `${k}=${v}`).join("\\n");
+    .map(([k,v]) => `${k}=${v}`).join("\n");
   const secret = crypto.createHmac("sha256", "WebAppData")
     .update(TELEGRAM_BOT_TOKEN.value()).digest();
   const calculated = crypto.createHmac("sha256", secret).update(checkString).digest("hex");
