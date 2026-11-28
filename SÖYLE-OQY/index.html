@@ -32,7 +32,7 @@
 <style>.reading-recording{font-size:38px;text-align:center;font-weight:800;color:#11647c}.task audio{display:block;width:100%;margin-top:8px}</style>
 </head>
 <body>
-<div class="head"><div class="topline"><div><h1>📚 SÖYLE & OQY AI</h1><p>Оқы • Сөйле • Дамы</p></div><span class="badge">4-кезең</span></div></div>
+<div class="head"><div class="topline"><div><h1>📚 SÖYLE & OQY AI</h1><p>Оқы • Сөйле • Дамы</p></div><span class="badge">5-кезең</span></div></div>
 <div id="app" class="app"><div class="phase1-loading">Жүйе жүктелуде...</div></div>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -78,7 +78,7 @@ function listenStudentTasks(){
  studentDataUnsubs.push(db.collection('groups').onSnapshot(s=>{studentGroupsCache=s.docs.map(d=>({id:d.id,...d.data()}));refreshStudentGroupIds();},e=>showError(e,'student group status')));
  studentDataUnsubs.push(db.collection('assignments').onSnapshot(s=>{studentAssignmentsCache=s.docs.map(d=>({id:d.id,...d.data()}));renderStudentState(currentStudent||{});},e=>showError(e,'student assignments')));
  studentDataUnsubs.push(db.collection('tasks').onSnapshot(s=>{studentTasksCache=s.docs.map(d=>({id:d.id,...d.data()}));renderStudentState(currentStudent||{});},e=>showError(e,'student tasks')));
- studentDataUnsubs.push(db.collection('submissions').where('studentId','==',tgId).onSnapshot(s=>{studentSubmissionsCache=s.docs.map(d=>({id:d.id,...d.data()}));renderStudentState(currentStudent||{});},e=>showError(e,'student submissions')));
+ studentDataUnsubs.push(db.collection('submissions').where('studentId','==',tgId).onSnapshot(s=>{studentSubmissionsCache=s.docs.map(d=>({id:d.id,...d.data()}));renderStudentState(currentStudent||{});processStudentRetryRequests(studentSubmissionsCache);},e=>showError(e,'student submissions')));
 }
 function renderStudentState(st){currentStudent=st;const name=st.name||tgUser.first_name||'Оқушы';let body='';
  if(st.status==='active'){if(readingAssignmentId){renderStudentReading(name);return;}const mine=studentAssignmentsCache.filter(a=>a.status==='active'&&(a.groupIds||[]).some(id=>studentGroupIds.includes(id)));const visible=mine.map(a=>({a,t:studentTasksCache.find(t=>t.id===a.taskId)})).filter(x=>x.t&&x.t.status==='published');body=`<div class="phase1-notice"><b>Қош келдің, ${esc(name)}!</b><br>Сенің аккаунтың белсенді. Мұғалім берген тапсырмалар төменде көрсетіледі.</div><section class="card"><h3>📚 Берілген тапсырмалар</h3><div class="phase1-list">${visible.map(({a,t})=>{const done=studentSubmissionsCache.some(x=>x.assignmentId===a.id);return `<article class="task"><h3>${esc(t.title||'Тапсырма')}</h3><div class="phase3-meta"><span class="phase3-type">${esc(taskTypeLabel(t.type))}</span><span class="phase1-status ${done?'pending':'active'}">${done?'Жіберілді':'Белсенді'}</span></div><p class="muted">Берілген күні: ${niceDate(a.assignedAt)}</p><p class="phase1-muted">${done?'Таңдалған аудио жіберілді. Қайта орындау жабық.':'Мәтінді оқып, бірнеше аудио жазбаның ішінен ең жақсысын таңда.'}</p><button ${done?'disabled':''} onclick="openReadingAssignment('${a.id}')">${done?'Орындалды':'Тапсырманы ашу'}</button></article>`}).join('')||'<div class="phase1-empty">Әзірге белсенді тапсырма берілмеген.</div>'}</div></section><section class="card"><h3>Оқушы кабинеті</h3><p>Жіберілген тапсырмалар: ${studentSubmissionsCache.length}</p></section>`;}
@@ -104,7 +104,7 @@ function stopActiveRecording(save=true){if(countdownTimer){clearInterval(countdo
 async function submitChosenAudio(){if(!selectedClipId)return alert('Алдымен жіберетін аудионы таңда.');const clip=readingClips.find(c=>c.id===selectedClipId);if(!clip)return alert('Таңдалған аудио табылмады. Қайта ашып көр.');if(!confirm('Осы аудионы жібересің бе? Жібергеннен кейін қайта оқу мүмкіндігі жабылады.'))return;const assignment=studentAssignmentsCache.find(a=>a.id===readingAssignmentId);const task=studentTasksCache.find(t=>t.id===assignment?.taskId);if(!assignment||assignment.status!=='active'||!task)return alert('Бұл тапсырма енді белсенді емес.');const ref=db.collection('submissions').doc(`${tgId}_${readingAssignmentId}`);try{await db.runTransaction(async tx=>{const snap=await tx.get(ref);if(snap.exists)throw new Error('Бұл тапсырма бұрын жіберілген.');const as=await tx.get(db.collection('assignments').doc(readingAssignmentId));if(!as.exists||as.data().status!=='active')throw new Error('Тапсырма белсенді емес.');tx.set(ref,{assignmentId:readingAssignmentId,studentId:tgId,taskId:task.id,status:'submitted',selectedClipId:clip.id,audioType:clip.type,audioSize:clip.blob.size,submittedAt:serverTime(),completedAt:serverTime(),totalWords:(task.text||'').trim().split(/\s+/).filter(Boolean).length,errorMessage:null});});recordMessage='Аудио жіберілді. Қайта оқу жабылды.';studentSubmissionsCache.push({id:ref.id,assignmentId:readingAssignmentId,status:'submitted'});renderStudentState(currentStudent||{});}catch(e){alert('Жіберу орындалмады: '+e.message)}}
 
 function renderTeacherShell(teacher){const name=teacher.name||[tgUser.first_name,tgUser.last_name].filter(Boolean).join(' ')||'Мұғалім';
- appEl.innerHTML=`<div class="phase1"><div class="phase1-user" style="margin:8px 0 16px"><div class="phase1-avatar">${esc(name.slice(0,1).toUpperCase())}</div><div><b>${esc(name)}</b><div class="phase1-muted">Басты мұғалім · Telegram ID: ${esc(tgId)}</div></div></div><div class="phase1-layout"><aside class="phase1-side"><button id="navHome" class="active" onclick="setView('home')">🏠 Басты бет</button><button id="navStudents" onclick="setView('students')">👥 Оқушылар</button><button id="navGroups" onclick="setView('groups')">🗂️ Топтар</button><button id="navTasks" onclick="setView('tasks')">📝 Тапсырмалар</button><button id="navAssignments" onclick="setView('assignments')">📨 Берілген тапсырмалар</button><div class="phase2-coming">Келесі кезеңдерде: AI талдауы, нәтижелер және статистика</div></aside><section class="phase1-main" id="teacherContent"><div class="phase1-loading">Деректер жүктелуде...</div></section></div></div>`;
+ appEl.innerHTML=`<div class="phase1"><div class="phase1-user" style="margin:8px 0 16px"><div class="phase1-avatar">${esc(name.slice(0,1).toUpperCase())}</div><div><b>${esc(name)}</b><div class="phase1-muted">Басты мұғалім · Telegram ID: ${esc(tgId)}</div></div></div><div class="phase1-layout"><aside class="phase1-side"><button id="navHome" class="active" onclick="setView('home')">🏠 Басты бет</button><button id="navStudents" onclick="setView('students')">👥 Оқушылар</button><button id="navGroups" onclick="setView('groups')">🗂️ Топтар</button><button id="navTasks" onclick="setView('tasks')">📝 Тапсырмалар</button><button id="navAssignments" onclick="setView('assignments')">📨 Берілген тапсырмалар</button><div class="phase2-coming">5-кезең: ЖИ талдауы және оқу нәтижелері</div></aside><section class="phase1-main" id="teacherContent"><div class="phase1-loading">Деректер жүктелуде...</div></section></div></div>`;
 }
 function listenTeacherData(){
  unsubs.push(db.collection('students').onSnapshot(s=>{studentsCache=s.docs.map(d=>({id:d.id,...d.data()}));renderTeacherView()},e=>showError(e,'students snapshot')));
@@ -112,6 +112,7 @@ function listenTeacherData(){
  unsubs.push(db.collection('groupMembers').onSnapshot(s=>{membersCache=s.docs.map(d=>({id:d.id,...d.data()}));renderTeacherView()},e=>showError(e,'groupMembers snapshot')));
  unsubs.push(db.collection('tasks').onSnapshot(s=>{tasksCache=s.docs.map(d=>({id:d.id,...d.data()}));renderTeacherView()},e=>showError(e,'tasks snapshot')));
  unsubs.push(db.collection('assignments').onSnapshot(s=>{assignmentsCache=s.docs.map(d=>({id:d.id,...d.data()}));renderTeacherView()},e=>showError(e,'assignments snapshot')));
+ unsubs.push(db.collection('submissions').onSnapshot(s=>{submissionsCache=s.docs.map(d=>({id:d.id,...d.data()}));renderTeacherView()},e=>showError(e,'submissions snapshot')));
 }
 function setView(v){currentView=v;selectedGroupId='';renderTeacherView()}
 function renderTeacherView(){const target=document.getElementById('teacherContent');if(!target)return;
@@ -129,6 +130,7 @@ function renderTeacherView(){const target=document.getElementById('teacherConten
  else if(currentView==='taskDetail')renderTaskDetail(target);
  else if(currentView==='assignments')renderAssignmentsView(target);
  else if(currentView==='assignmentDetail')renderAssignmentDetail(target);
+ else if(currentView==='resultDetail')renderSubmissionResult(target);
 }
 function renderStudentList(){const target=document.getElementById('studentList');if(!target)return;const list=studentsCache.filter(s=>(statusFilter==='all'||s.status===statusFilter)&&(`${s.name||''} ${s.id}`).toLocaleLowerCase('kk').includes(searchTerm.toLocaleLowerCase('kk'))).sort((a,b)=>({pending:0,active:1,blocked:2}[a.status]??3)-({pending:0,active:1,blocked:2}[b.status]??3));target.innerHTML=list.map(studentCard).join('')||'<div class="phase1-empty">Оқушы табылмады.</div>';}
 function studentCard(s){let actions='';if(s.status==='pending')actions=`<button onclick="changeStatus('${s.id}','active')">Қабылдау</button><button class="outline" onclick="changeStatus('${s.id}','blocked')">Бұғаттау</button>`;else if(s.status==='active')actions=`<button class="secondary" onclick="changeStatus('${s.id}','blocked')">Бұғаттау</button>`;else actions=`<button onclick="changeStatus('${s.id}','active')">Бұғаттан шығару</button>`;actions+=`<button class="outline" onclick="renameStudent('${s.id}')">Атын өзгерту</button><button class="outline" onclick="deleteStudent('${s.id}')">Өшіру</button>`;return `<article class="phase1-student"><div class="phase1-student-info"><b>${esc(s.name||'Аты көрсетілмеген')}</b><small>Telegram ID: ${esc(s.id)} · Тіркелген: ${niceDate(s.createdAt)}</small><div style="margin-top:6px">${statusBadge(s.status)}</div></div><div class="phase1-actions">${actions}</div></article>`;}
@@ -185,6 +187,223 @@ function renderAssignmentsView(target){const list=assignmentsCache.filter(a=>ass
 function openAssignment(id){selectedAssignmentId=id;currentView='assignmentDetail';renderTeacherView()}
 function renderAssignmentDetail(target){const a=assignmentsCache.find(x=>x.id===selectedAssignmentId);if(!a){currentView='assignments';renderTeacherView();return;}const t=tasksCache.find(x=>x.id===a.taskId);const names=(a.groupIds||[]).map(id=>{const g=groupsCache.find(x=>x.id===id);return g?`${g.name} (${g.academicYear||'—'})`:'Өшірілген топ'});target.innerHTML=`<div class="phase1-headline"><div><button class="outline" onclick="setView('assignments')">← Берілген тапсырмаларға қайту</button><h2 style="margin-top:12px">${esc(t?.title||'Тапсырма табылмады')}</h2><div class="phase3-meta">${assignmentStatusBadge(a.status)}<span class="phase3-count">Берілген күні: ${taskDate(a.assignedAt)}</span></div></div></div><section class="card"><h3>Қай топтарға берілді?</h3><div class="phase1-list">${names.map(n=>`<div class="phase1-notice">${esc(n)}</div>`).join('')||'<div class="phase1-empty">Топ көрсетілмеген.</div>'}</div><hr><h3>Тапсырманы басқару</h3><div class="phase2-manage">${a.status==='active'?`<button class="secondary" onclick="changeAssignmentStatus('${a.id}','ended')">Орындауды тоқтату</button>`:''}${a.status!=='archived'?`<button class="outline" onclick="changeAssignmentStatus('${a.id}','archived')">Архивке жіберу</button>`:`<button onclick="changeAssignmentStatus('${a.id}','ended')">Архивтен шығару</button>`}</div><p class="phase1-muted" style="margin-top:12px">Белсенді тапсырма аяқталған соң оның тарихы сақталады. Жаңа тапсырма берілгенде алдыңғы белсенді тапсырма автоматты түрде аяқталады.</p></section>`;}
 async function changeAssignmentStatus(id,status){try{await db.collection('assignments').doc(id).update({status,endedAt:status==='active'?null:serverTime()});}catch(e){alert('Берілген тапсырманың статусын өзгерту мүмкін болмады: '+e.message)}}
+
+// ===================== 5-КЕЗЕҢ: AI PROVIDER CONFIG + RESULTS =====================
+// API кілттерін тек осы блокқа енгізіңіз. Бұл HTML браузерге ашық болады!
+// Сондықтан бұл конфигурация тек тестілеуге арналған. Нақты қолдануда кілттерді серверде сақтау керек.
+const AI_CONFIG = {
+  provider: 'gemini', // 'gemini' | 'grok' | 'openai' | 'deepseek' | 'local'
+  keys: {
+    gemini: 'PASTE_GEMINI_API_KEY_HERE',
+    grok: 'PASTE_XAI_API_KEY_HERE',
+    openai: 'PASTE_OPENAI_API_KEY_HERE',
+    deepseek: 'PASTE_DEEPSEEK_API_KEY_HERE'
+  },
+  models: {
+    gemini: 'gemini-3.8-flash',
+    grok: 'grok-4.7',
+    openai: 'gpt-4.1-mini',
+    deepseek: 'deepseek-flash',
+    local: 'qwen3:8b'
+  },
+  local: {
+    // Whisper / faster-whisper / whisper.cpp OpenAI-compatible transcription endpoint:
+    transcriptionUrl: 'http://127.0.0.1:8000/v1/audio/transcriptions',
+    transcriptionModel: 'whisper-1',
+    // Ollama chat endpoint:
+    chatUrl: 'http://127.0.0.1:11434/api/chat',
+    chatModel: 'qwen3:8b',
+    // Optional API key if your local server is protected:
+    apiKey: ''
+  }
+};
+
+/*
+  PROVIDER ҚОСУ ЖОЛДАРЫ (осы конфигурациядағы provider мәнін өзгерту жеткілікті):
+
+  1) GEMINI — аудионы тікелей түсінеді. keys.gemini ішіне Google AI Studio кілтін қойыңыз.
+     provider: 'gemini'
+
+  2) GROK — xAI Speech-to-Text аудионы мәтінге айналдырады, содан кейін Grok мәтінді бағалайды.
+     keys.grok ішіне xAI кілтін қойыңыз. Екі API сұранысы жасалады.
+     provider: 'grok'
+
+  3) OPENAI GPT — gpt-transcribe аудионы мәтінге айналдырады, GPT бағалайды.
+     keys.openai ішіне OpenAI кілтін қойыңыз.
+     provider: 'openai'
+
+  4) DEEPSEEK — алдымен аудио WAV (16 kHz, PCM16) форматына түрленеді, DeepSeek ASR таниды,
+     DeepSeek chat мәтінді бағалайды. DeepSeek ASR тілдерінің тізімінде қазақ тілі көрсетілмеген;
+     қазақша мәтінде тану сапасын алдын ала тексеріңіз.
+     provider: 'deepseek'
+
+  5) LOCAL — интернетсіз/жергілікті модель: Whisper немесе faster-whisper аудионы таниды,
+     Ollama (мысалы qwen3:8b) транскриптті бағалайды. Бұл екі сервис бір компьютерде не
+     телефон қол жеткізе алатын жергілікті желіде іске қосылуы керек.
+     provider: 'local'
+
+  Ескерту: браузерден тікелей API шақыру кейбір провайдерде CORS саясатына байланысты бұғатталуы
+  мүмкін. Мұндайда API кілтін өзгерту көмектеспейді; серверлік прокси қажет болады.
+*/
+
+let submissionsCache = [], selectedSubmissionId = '', retryInProgress = new Set();
+
+function aiKey(provider){
+  const k=AI_CONFIG.keys?.[provider]||'';
+  if(provider==='local')return AI_CONFIG.local.apiKey||'';
+  if(!k||k.startsWith('PASTE_'))throw new Error(`${provider} API кілтін AI_CONFIG.keys ішіне енгізіңіз.`);
+  return k;
+}
+function aiMime(blob){return (blob.type||'audio/webm').split(';')[0]||'audio/webm';}
+function blobToBase64(blob){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]||'');r.onerror=()=>reject(r.error);r.readAsDataURL(blob);});}
+function getBlobDuration(blob){return new Promise(resolve=>{const url=URL.createObjectURL(blob),a=new Audio();a.preload='metadata';a.onloadedmetadata=()=>{const d=Number.isFinite(a.duration)?a.duration:60;URL.revokeObjectURL(url);resolve(d||60)};a.onerror=()=>{URL.revokeObjectURL(url);resolve(60)};a.src=url;});}
+function extractJsonText(s){let x=String(s||'').trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'');const a=x.indexOf('{'),b=x.lastIndexOf('}');if(a>=0&&b>a)x=x.slice(a,b+1);return JSON.parse(x);}
+function buildReadingPrompt(originalText, transcript, duration){
+ return `Сен қазақ тіліндегі бастауыш сынып оқушыларының дауыстап оқуын бағалайтын мұқият сарапшысың.\n`+
+ `Бастапқы мәтін:\n${originalText}\n\nОқушы аудиосынан танылған транскрипт:\n${transcript}\n\n`+
+ `Аудио ұзақтығы: ${duration.toFixed(1)} секунд.\n`+
+ `Бастапқы мәтіндегі ӘР сөзге wordResults массивінде дәл бір объект бер. Сөз реті өзгермесін.\n`+
+ `status тек correct, incorrect немесе skipped болсын. Оқушы айтқан балама сөзді spokenWord өрісіне жаз. `+
+ `Транскриптте анық естілмеген/оқылмаған сөзді skipped деп белгіле. Тыныс белгілерін сөздің бөлігі ретінде есептеме. `+
+ `Тек нақты естілгенге сүйен, болжап қоспа. Жауап тек JSON болсын, markdown қолданба.\n`+
+ `Формат: {"transcript":"...","wordResults":[{"word":"...","status":"correct|incorrect|skipped","spokenWord":"..."}]}`;
+}
+function normalizeReadingResult(raw, originalText, duration, provider){
+ const obj=typeof raw==='string'?extractJsonText(raw):raw;
+ let words=Array.isArray(obj.wordResults)?obj.wordResults:[];
+ const expected=(originalText||'').trim().split(/\s+/).filter(Boolean);
+ if(!words.length)throw new Error('AI жауабында wordResults табылмады.');
+ const normalized=expected.map((word,i)=>{
+   const item=words[i]||{};let status=['correct','incorrect','skipped'].includes(item.status)?item.status:'skipped';
+   return {word,status,...(item.spokenWord?{spokenWord:String(item.spokenWord)}:{})};
+ });
+ const totalWords=expected.length,correctWords=normalized.filter(x=>x.status==='correct').length,
+       incorrectWords=normalized.filter(x=>x.status==='incorrect').length,skippedWords=normalized.filter(x=>x.status==='skipped').length,
+       readWords=correctWords+incorrectWords,accuracy=readWords?Math.round(correctWords/readWords*1000)/10:0,
+       wordsPerMinute=duration>0?Math.round(readWords*60/duration):0;
+ return {transcript:String(obj.transcript||''),totalWords,readWords,correctWords,incorrectWords,skippedWords,accuracy,wordsPerMinute,wordResults:normalized,analysisProvider:provider,analysisDuration:duration,analyzedAt:firebase.firestore.FieldValue.serverTimestamp()};
+}
+async function providerChat(provider, prompt){
+ const key=aiKey(provider),model=AI_CONFIG.models[provider];
+ let url='',headers={'Content-Type':'application/json'},body;
+ if(provider==='openai'){url='https://api.openai.com/v1/chat/completions';headers.Authorization=`Bearer ${key}`;body={model,messages:[{role:'user',content:prompt}],temperature:0.1};}
+ else if(provider==='grok'){url='https://api.x.ai/v1/chat/completions';headers.Authorization=`Bearer ${key}`;body={model,messages:[{role:'user',content:prompt}],temperature:0.1};}
+ else if(provider==='deepseek'){url='https://api.deepseek.com/chat/completions';headers.Authorization=`Bearer ${key}`;body={model,messages:[{role:'user',content:prompt}],temperature:0.1};}
+ else if(provider==='local'){url=AI_CONFIG.local.chatUrl;headers={...headers,...(key?{Authorization:`Bearer ${key}`}:{})};body={model:AI_CONFIG.local.chatModel||model,messages:[{role:'user',content:prompt}],stream:false,format:'json',options:{temperature:0.1}};}
+ else throw new Error('Бұл провайдер мәтіндік бағалау үшін қолдау таппайды.');
+ const resp=await fetch(url,{method:'POST',headers,body:JSON.stringify(body)});const data=await resp.json().catch(()=>({}));
+ if(!resp.ok)throw new Error(data.error?.message||data.message||`AI chat қатесі: HTTP ${resp.status}`);
+ if(provider==='local')return data.message?.content||data.response||'';
+ return data.choices?.[0]?.message?.content||'';
+}
+async function providerTranscribe(provider, blob){
+ const key=aiKey(provider);let url='',form=new FormData(),headers={};
+ if(provider==='grok'){
+   url='https://api.x.ai/v1/stt';headers.Authorization=`Bearer ${key}`;
+   form.append('model','grok-voice-transcribe-2.0');form.append('file',blob,`reading.${aiMime(blob).includes('mp4')?'mp4':'webm'}`);
+ }else if(provider==='openai'){
+   url='https://api.openai.com/v1/audio/transcriptions';headers.Authorization=`Bearer ${key}`;
+   form.append('model','gpt-transcribe');form.append('file',blob,`reading.${aiMime(blob).includes('mp4')?'mp4':'webm'}`);
+ }else if(provider==='deepseek'){
+   url='https://api.deepseek.com/v1/tools/asr';headers.Authorization=`Bearer ${key}`;
+   const wav=await blobToWav16k(blob);form.append('file',wav,'reading.wav');
+ }else if(provider==='local'){
+   url=AI_CONFIG.local.transcriptionUrl; if(key)headers.Authorization=`Bearer ${key}`;
+   form.append('model',AI_CONFIG.local.transcriptionModel||'whisper-1');form.append('file',blob,`reading.${aiMime(blob).includes('mp4')?'mp4':'webm'}`);
+ }else throw new Error('Аудионы мәтінге айналдыру әдісі табылмады.');
+ const resp=await fetch(url,{method:'POST',headers,body:form});const data=await resp.json().catch(()=>({}));
+ if(!resp.ok)throw new Error(data.error?.message||data.message||`Аудионы тану қатесі: HTTP ${resp.status}`);
+ const text=data.text||data.transcript||data.result?.text;if(!text)throw new Error('Транскрипция мәтіні бос қайтты.');return text;
+}
+// DeepSeek ASR үшін браузерде WebM/MP4 аудионы 16 kHz PCM16 WAV форматына түрлендіру.
+async function blobToWav16k(blob){
+ const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw new Error('Бұл браузерде аудионы түрлендіру қолжетімсіз.');
+ const ctx=new AC();try{const decoded=await ctx.decodeAudioData(await blob.arrayBuffer());const rate=16000,len=Math.max(1,Math.floor(decoded.duration*rate)),mono=new Float32Array(len);
+   for(let ch=0;ch<decoded.numberOfChannels;ch++){const src=decoded.getChannelData(ch);for(let i=0;i<len;i++){const pos=i*decoded.sampleRate/rate,lo=Math.floor(pos),hi=Math.min(lo+1,src.length-1),f=pos-lo;mono[i]+=(src[lo]||0)*(1-f)+(src[hi]||0)*f;}}
+   for(let i=0;i<len;i++)mono[i]/=decoded.numberOfChannels;
+   const buffer=new ArrayBuffer(44+len*2),view=new DataView(buffer);const write=(o,s)=>{for(let i=0;i<s.length;i++)view.setUint8(o+i,s.charCodeAt(i));};write(0,'RIFF');view.setUint32(4,36+len*2,true);write(8,'WAVE');write(12,'fmt ');view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,1,true);view.setUint32(24,rate,true);view.setUint32(28,rate*2,true);view.setUint16(32,2,true);view.setUint16(34,16,true);write(36,'data');view.setUint32(40,len*2,true);
+   for(let i=0;i<len;i++){const s=Math.max(-1,Math.min(1,mono[i]));view.setInt16(44+i*2,s<0?s*0x8000:s*0x7fff,true);}return new Blob([buffer],{type:'audio/wav'});
+ }finally{ctx.close().catch(()=>{});}
+}
+async function analyzeReadingAudio(blob, originalText){
+ const provider=AI_CONFIG.provider,duration=await getBlobDuration(blob);let raw;
+ if(provider==='gemini'){
+   const key=aiKey('gemini'),geminiAudio=await blobToWav16k(blob),base64=await blobToBase64(geminiAudio),mime='audio/wav';
+   const prompt=`${buildReadingPrompt(originalText,'Аудионы өзің тыңдап, мәтінмен салыстыр.',duration)}\nАудио тіркелген. Транскриптті өзің анықта.`;
+   const url=`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(AI_CONFIG.models.gemini)}:generateContent?key=${encodeURIComponent(key)}`;
+   const resp=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt},{inline_data:{mime_type:mime,data:base64}}]}],generationConfig:{responseMimeType:'application/json',temperature:0.1}})});
+   const data=await resp.json().catch(()=>({}));if(!resp.ok)throw new Error(data.error?.message||`Gemini қатесі: HTTP ${resp.status}`);
+   raw=data.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('');if(!raw)throw new Error('Gemini жауап бермеді.');
+ }else{
+   const transcript=await providerTranscribe(provider,blob);const prompt=buildReadingPrompt(originalText,transcript,duration);raw=await providerChat(provider,prompt);
+ }
+ return normalizeReadingResult(raw,originalText,duration,provider);
+}
+async function loadClipById(id){const d=await audioDb();try{return await new Promise((resolve,reject)=>{const r=d.transaction('clips','readonly').objectStore('clips').get(id);r.onsuccess=()=>resolve(r.result||null);r.onerror=()=>reject(r.error);});}finally{d.close();}}
+async function runSubmissionAnalysis(ref, clip, task){
+ try{const result=await analyzeReadingAudio(clip.blob,task.text||'');await ref.update({...result,status:'completed',errorMessage:null,completedAt:serverTime()});}
+ catch(e){console.error('AI analysis error',e);await ref.update({status:'failed',errorMessage:String(e.message||e).slice(0,900),failedAt:serverTime()});throw e;}
+}
+async function retrySubmissionAnalysis(submission){
+ if(retryInProgress.has(submission.id))return;retryInProgress.add(submission.id);
+ try{const clip=await loadClipById(submission.selectedClipId);if(!clip)throw new Error('Оқушы құрылғысындағы аудио табылмады. Оқушы аудионы сақтаған браузерден қайта ашуы керек.');
+   const task=tasksCache.find(t=>t.id===submission.taskId)||studentTasksCache.find(t=>t.id===submission.taskId);if(!task)throw new Error('Тапсырма мәтіні табылмады.');
+   const ref=db.collection('submissions').doc(submission.id);await ref.update({status:'analyzing',errorMessage:null,retryRequestedAt:serverTime()});await runSubmissionAnalysis(ref,clip,task);
+ }catch(e){console.error(e);const ref=db.collection('submissions').doc(submission.id);await ref.update({status:'failed',errorMessage:String(e.message||e).slice(0,900),failedAt:serverTime()}).catch(()=>{});}
+ finally{retryInProgress.delete(submission.id);}
+}
+async function processStudentRetryRequests(items){for(const s of items){if(s.status==='retry_requested'&&!retryInProgress.has(s.id))await retrySubmissionAnalysis(s);}}
+
+// 4-кезеңдегі submitChosenAudio орнына: алдымен құжатты analyzing күйінде бекітеді,
+// содан кейін таңдалған аудионы тікелей таңдалған AI провайдеріне жібереді.
+async function submitChosenAudio(){
+ if(!selectedClipId)return alert('Алдымен жіберетін аудионы таңда.');const clip=readingClips.find(c=>c.id===selectedClipId);if(!clip)return alert('Таңдалған аудио табылмады. Қайта ашып көр.');
+ if(!confirm('Осы аудионы ЖИ талдауына жібересің бе? Жібергеннен кейін қайта оқу жабылады.'))return;
+ const assignment=studentAssignmentsCache.find(a=>a.id===readingAssignmentId),task=studentTasksCache.find(t=>t.id===assignment?.taskId);if(!assignment||assignment.status!=='active'||!task)return alert('Бұл тапсырма енді белсенді емес.');
+ const ref=db.collection('submissions').doc(`${tgId}_${readingAssignmentId}`);
+ try{await db.runTransaction(async tx=>{const snap=await tx.get(ref);if(snap.exists)throw new Error('Бұл тапсырма бұрын жіберілген.');const as=await tx.get(db.collection('assignments').doc(readingAssignmentId));if(!as.exists||as.data().status!=='active')throw new Error('Тапсырма белсенді емес.');tx.set(ref,{assignmentId:readingAssignmentId,studentId:tgId,taskId:task.id,status:'analyzing',selectedClipId:clip.id,audioType:clip.type,audioSize:clip.blob.size,submittedAt:serverTime(),totalWords:(task.text||'').trim().split(/\s+/).filter(Boolean).length,errorMessage:null,analysisProvider:AI_CONFIG.provider});});
+   studentSubmissionsCache.push({id:ref.id,assignmentId:readingAssignmentId,studentId:tgId,taskId:task.id,status:'analyzing',selectedClipId:clip.id});renderStudentState(currentStudent||{});
+   await runSubmissionAnalysis(ref,clip,task);recordMessage='ЖИ талдауы аяқталды.';
+ }catch(e){alert('Талдау аяқталмады: '+e.message+'\nТапсырма жабық күйде қалады. Мұғалім қайта талдауды сұрай алады.');}
+}
+
+// Оқушы қайта ашқан кезде мұғалім сұратқан failed талдауды іске қосу.
+async function retryMyFailedSubmission(){const s=studentSubmissionsCache.find(x=>x.assignmentId===readingAssignmentId);if(!s||s.status!=='failed')return;await retrySubmissionAnalysis(s);}
+
+// Мұғалім тапсырма нәтижелерін көруі үшін submissions коллекциясын real-time тыңдау.
+function renderAssignmentDetail(target){
+ const a=assignmentsCache.find(x=>x.id===selectedAssignmentId);if(!a){currentView='assignments';renderTeacherView();return;}const t=tasksCache.find(x=>x.id===a.taskId);
+ const names=(a.groupIds||[]).map(id=>{const g=groupsCache.find(x=>x.id===id);return g?`${g.name} (${g.academicYear||'—'})`:'Өшірілген топ'});
+ const studentIds=[...new Set(membersCache.filter(m=>(a.groupIds||[]).includes(m.groupId)).map(m=>m.studentId))];
+ const rows=studentIds.map(id=>{const s=studentsCache.find(x=>x.id===id),sub=submissionsCache.find(x=>x.assignmentId===a.id&&x.studentId===id);return {id,name:s?.name||id,sub};});
+ const done=rows.filter(x=>x.sub?.status==='completed').length,started=rows.filter(x=>['submitted','analyzing','retry_requested'].includes(x.sub?.status)).length,failed=rows.filter(x=>x.sub?.status==='failed').length,notDone=rows.length-done-started-failed;
+ const rowHtml=rows.map(r=>{const s=r.sub,st=s?.status;const label=!s?'Орындамаған':st==='completed'?'Аяқталды':st==='analyzing'?'ЖИ талдап жатыр':st==='failed'?'Қате':st==='retry_requested'?'Қайта талдау кезекте':'Жіберілді';const cls=st==='completed'?'active':st==='failed'?'blocked':'pending';return `<tr><td>${esc(r.name)}</td><td><span class="phase1-status ${cls}">${label}</span></td><td>${s?.readWords??'—'}</td><td>${s?.correctWords??'—'}</td><td>${s?.incorrectWords??'—'}</td><td>${s?.skippedWords??'—'}</td><td>${s?.accuracy!=null?s.accuracy+'%':'—'}</td><td>${s?.status==='completed'?`<button class="secondary" onclick="openSubmissionResult('${s.id}')">Нәтиже</button>`:s?.status==='failed'?`<button class="outline" onclick="requestSubmissionRetry('${s.id}')">Қайта талдау</button>`:''}</td></tr>`;}).join('');
+ target.innerHTML=`<div class="phase1-headline"><div><button class="outline" onclick="setView('assignments')">← Берілген тапсырмаларға қайту</button><h2 style="margin-top:12px">${esc(t?.title||'Тапсырма табылмады')}</h2><div class="phase3-meta">${assignmentStatusBadge(a.status)}<span class="phase3-count">Берілген күні: ${taskDate(a.assignedAt)}</span></div></div></div>
+ <section class="card"><h3>Қай топтарға берілді?</h3><div class="phase1-list">${names.map(n=>`<div class="phase1-notice">${esc(n)}</div>`).join('')||'<div class="phase1-empty">Топ көрсетілмеген.</div>'}<hr><h3>Тапсырманы басқару</h3><div class="phase2-manage">${a.status==='active'?`<button class="secondary" onclick="changeAssignmentStatus('${a.id}','ended')">Орындауды тоқтату</button>`:''}${a.status!=='archived'?`<button class="outline" onclick="changeAssignmentStatus('${a.id}','archived')">Архивке жіберу</button>`:`<button onclick="changeAssignmentStatus('${a.id}','ended')">Архивтен шығару</button>`}</div></div></section>
+ <section class="card"><div class="phase1-toolbar"><div><h3 style="margin:0">Оқушылардың орындау нәтижесі</h3><div class="phase1-muted">Топтағы ${rows.length} оқушы</div></div><button class="outline" onclick="renderTeacherView()">Жаңарту</button></div>
+ <div class="phase1-stats phase2-stats-extra" style="margin-top:12px"><div class="phase1-stat"><strong>${done}</strong><span>Аяқтады</span></div><div class="phase1-stat"><strong>${notDone}</strong><span>Орындамаған</span></div><div class="phase1-stat"><strong>${started}</strong><span>ЖИ талдауда</span></div><div class="phase1-stat"><strong>${failed}</strong><span>Қате</span></div></div>
+ <div style="overflow-x:auto;margin-top:14px"><table style="width:100%;border-collapse:collapse;min-width:760px;font-size:13px"><thead><tr style="text-align:left;background:#eff8f9"><th style="padding:10px">Оқушы</th><th style="padding:10px">Статус</th><th style="padding:10px">Оқылған</th><th style="padding:10px">Дұрыс</th><th style="padding:10px">Қате</th><th style="padding:10px">Өткізген</th><th style="padding:10px">Пайыз</th><th style="padding:10px">Әрекет</th></tr></thead><tbody>${rowHtml||'<tr><td colspan="8" style="padding:20px;text-align:center">Топта оқушы жоқ.</td></tr>'}</tbody></table></div>
+ <p class="phase1-muted">Мұғалімге аудио көрсетілмейді. Тек ЖИ талдауының мәтіндік нәтижесі сақталады.</p></section>`;
+}
+function openSubmissionResult(id){selectedSubmissionId=id;currentView='resultDetail';renderTeacherView();}
+function renderSubmissionResult(target){const s=submissionsCache.find(x=>x.id===selectedSubmissionId);if(!s){currentView='assignmentDetail';renderTeacherView();return;}const student=studentsCache.find(x=>x.id===s.studentId),task=tasksCache.find(x=>x.id===s.taskId),words=Array.isArray(s.wordResults)?s.wordResults:[];
+ const colored=words.map(w=>{const c=w.status==='correct'?'#dff5e9':w.status==='incorrect'?'#ffe5e2':'#edf1f3';const title=w.status==='incorrect'&&w.spokenWord?`Оқушы айтқаны: ${esc(w.spokenWord)}`:w.status==='skipped'?'Оқылмаған':'';return `<span title="${title}" style="display:inline-block;padding:5px 8px;margin:3px;border-radius:8px;background:${c};border:1px solid #d6e6e8">${esc(w.word)}</span>`;}).join('');
+ target.innerHTML=`<div class="phase1-headline"><div><button class="outline" onclick="selectedAssignmentId='${esc(s.assignmentId)}';setView('assignmentDetail')">← Тапсырма нәтижелеріне қайту</button><h2 style="margin-top:12px">${esc(student?.name||s.studentId)}</h2><div class="phase1-muted">${esc(task?.title||'Оқу тапсырмасы')} · ${niceDate(s.completedAt)}</div></div></div><section class="card"><div class="phase1-stats"><div class="phase1-stat"><strong>${s.readWords??0}</strong><span>Оқылған сөз</span></div><div class="phase1-stat"><strong>${s.correctWords??0}</strong><span>Дұрыс</span></div><div class="phase1-stat"><strong>${s.incorrectWords??0}</strong><span>Қате</span></div><div class="phase1-stat"><strong>${s.accuracy??0}%</strong><span>Дұрыс оқу</span></div></div><div class="phase1-stats phase2-stats-extra"><div class="phase1-stat"><strong>${s.totalWords??0}</strong><span>Мәтіндегі сөз</span></div><div class="phase1-stat"><strong>${s.skippedWords??0}</strong><span>Өткізген</span></div><div class="phase1-stat"><strong>${s.wordsPerMinute??0}</strong><span>Сөз/мин</span></div><div class="phase1-stat"><strong>${Math.round(s.analysisDuration||0)}с</strong><span>Аудио ұзақтығы</span></div></div><h3>Оқылған мәтіннің талдауы</h3><div style="line-height:2">${colored||'<div class="phase1-empty">Сөздік талдау жоқ.</div>'}</div><div class="phase1-muted">Жасыл — дұрыс; қызыл — қате; сұр — оқылмаған. Қате сөздің үстіне апарсаңыз, танылған нұсқа көрінеді.</div>${s.transcript?`<hr><h3>Танылған транскрипт</h3><div class="phase3-text" style="max-height:none">${esc(s.transcript)}</div>`:''}</section>`;
+}
+async function requestSubmissionRetry(id){const s=submissionsCache.find(x=>x.id===id);if(!s||s.status!=='failed')return;if(!confirm('Оқушы келесі рет Telegram-ға кіргенде өз құрылғысындағы сақталған аудионы қайта талдайды. Сұраныс жіберейік пе?'))return;try{await db.collection('submissions').doc(id).update({status:'retry_requested',retryRequestedAt:serverTime(),errorMessage:null});alert('Қайта талдау сұранысы жіберілді. Оқушы Telegram-ды ашқанда талдау автоматты басталады.');}catch(e){alert('Сұраныс жіберілмеді: '+e.message)}}
+
+// Студенттің тапсырма терезесінде аяқталған нәтижені көрсету және failed болса қайта талдау батырмасы.
+function renderStudentReading(name){
+ const a=studentAssignmentsCache.find(x=>x.id===readingAssignmentId),t=studentTasksCache.find(x=>x.id===a?.taskId),submitted=studentSubmissionsCache.find(x=>x.assignmentId===readingAssignmentId);
+ if(!a||!t){readingAssignmentId='';renderStudentState(currentStudent||{});return;}
+ if(submitted){const result=Array.isArray(submitted.wordResults)?submitted.wordResults:[];const colored=result.map(w=>`<span style="display:inline-block;padding:5px 8px;margin:3px;border-radius:8px;background:${w.status==='correct'?'#dff5e9':w.status==='incorrect'?'#ffe5e2':'#edf1f3'}">${esc(w.word)}</span>`).join('');
+   appEl.innerHTML=`<main class="content"><section class="card"><button class="outline" onclick="closeReadingAssignment()">← Артқа</button><h2>${esc(t.title)}</h2><div class="phase1-notice">${submitted.status==='completed'?'ЖИ талдауы аяқталды. Тапсырманы қайта орындау жабық.':submitted.status==='failed'?'ЖИ талдауы кезінде қате болды. Тапсырманы қайта орындау жабық.': 'Аудио жіберілді. ЖИ талдауы орындалып жатыр. Бұл беттен шықпай күте тұрыңыз.'}</div><p class="phase1-muted">Статус: ${esc(submitted.status||'submitted')}</p>
+   ${submitted.status==='completed'?`<div class="phase1-stats"><div class="phase1-stat"><strong>${submitted.readWords||0}</strong><span>Оқылған сөз</span></div><div class="phase1-stat"><strong>${submitted.correctWords||0}</strong><span>Дұрыс</span></div><div class="phase1-stat"><strong>${submitted.incorrectWords||0}</strong><span>Қате</span></div><div class="phase1-stat"><strong>${submitted.accuracy||0}%</strong><span>Дұрыс оқу</span></div></div><h3>Мәтін бойынша нәтиже</h3><div style="line-height:2">${colored}</div>`:''}
+   ${submitted.status==='failed'?`<p class="phase1-notice phase1-error">${esc(submitted.errorMessage||'Белгісіз қате')}</p><button onclick="retryMyFailedSubmission()">Қайта талдау</button>`:''}</section></main>`;return;}
+ const clipList=readingClips.map(c=>`<div class="task"><label style="display:flex;gap:8px;align-items:center"><input style="width:auto" type="radio" name="chosenClip" ${selectedClipId===c.id?'checked':''} onchange="selectAudioClip('${c.id}')"><span><b>${new Date(c.createdAt).toLocaleString('kk-KZ')}</b> · ${Math.round((c.blob?.size||0)/1024)} KB</span></label><audio controls src="${URL.createObjectURL(c.blob)}"></audio></div>`).join('');
+ let controls='';if(recordMode==='countdown')controls=`<div class="phase1-notice"><h2 style="text-align:center;font-size:42px;margin:4px">${recordSeconds}</h2><p style="text-align:center">Дайындал...</p></div>`;else if(recordMode==='recording')controls=`<div class="phase1-notice warning"><h2 style="text-align:center;font-size:38px;margin:4px">${recordSeconds} сек</h2><p style="text-align:center">🔴 Жазылып жатыр</p><button class="outline" onclick="stopActiveRecording(true)">Жазуды тоқтату</button></div>`;else controls=`<button onclick="startReadingRecording()">🎙️ ${readingClips.length?'Қайта оқу':'Оқуды бастау'}</button>`;
+ appEl.innerHTML=`<main class="content"><section class="card"><button class="outline" onclick="closeReadingAssignment()">← Артқа</button><h2>${esc(t.title)}</h2><p class="phase1-muted">${esc(name)} · Минутқа оқу</p><div class="phase1-notice">Мәтінді бірнеше рет оқып, бірнеше аудио жазба жасай аласың. Соңында ең жақсы жазбаңды таңда. Жібергеннен кейін қайта оқу жабылады.</div><h3>Оқылатын мәтін</h3><div class="phase3-text" style="max-height:none;font-size:18px;line-height:1.9">${esc(t.text||'')}</div><hr>${controls}<p class="phase1-muted">Әр жазба 60 секундқа дейін. 4 секунд дайындық уақыты бар.</p></section><section class="card"><h3>🎧 Жазылған аудиолар (${readingClips.length})</h3>${clipList||'<p class="phase1-empty">Әзірге аудио жазба жоқ.</p>'}<button style="width:100%;margin-top:12px" onclick="submitChosenAudio()" ${selectedClipId?'':'disabled'}>Аудионы жіберу және ЖИ-ге талдату</button></section></main>`;
+}
 
 window.addEventListener('beforeunload',stopListeners);init();
 </script>
