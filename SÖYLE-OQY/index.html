@@ -518,7 +518,8 @@ async function startResponseRecordingBase(){
    if(!responseAudioBlob)alert('Аудио бос жазылды. Микрофонды тексеріп, қайта жазып көріңіз.');
    await persistResponseDraft();renderStudentState(currentStudent||{});
   };
-  recorder.start(1000);
+  // Біртұтас аудио контейнер алу үшін timeslice бермейміз: кейбір Telegram Android WebView нұсқалары 1 секундтық бөліктерді біріктіргенде үнсіз файл жасайды.
+  recorder.start();
   responseRecording=true;renderStudentState(currentStudent||{});
  }catch(e){if(responseStream)responseStream.getTracks().forEach(t=>t.stop());responseStream=null;responseRecording=false;alert('Микрофонды іске қосу мүмкін болмады: '+(e.message||e));}
 }
