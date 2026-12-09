@@ -63,7 +63,7 @@ async function init(){try{
  tg.ready();tg.expand();tgUser=tg.initDataUnsafe?.user||null;
  if(!tgUser?.id){appEl.innerHTML=`<main class="content"><section class="card"><h2>Telegram ID алынбады</h2><p>Mini App-ты бот мәзіріндегі Web App батырмасымен қайта ашыңыз.</p><p class="phase1-muted">Telegram initDataUnsafe.user бос болып тұр.</p></section></main>`;return;}
  tgId=String(tgUser.id);
- if(!window.firebaseConfig||!firebaseConfig.apiKey||firebaseConfig.apiKey==='_aI3NKYBdH5rVsvtK')throw new Error('firebase-config.js файлына Firebase Web конфигурациясын енгізіңіз.');
+ if(!window.firebaseConfig||!firebaseConfig.apiKey||firebaseConfig.apiKey==='aI3NKYBdH5rVsvtK')throw new Error('firebase-config.js файлына Firebase Web конфигурациясын енгізіңіз.');
  if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);db=firebase.firestore();storage=null;await identifyUser();
  }catch(e){showError(e,'init')}}
 async function identifyUser(){appEl.innerHTML=`<div class="phase1-loading">Telegram аккаунты тексерілуде...</div>`;
@@ -236,7 +236,7 @@ const AI_CONFIG = {
   keys: {
     gemini: 'PASTE_GEMINI_API_KEY_HERE',
     grok: 'PASTE_XAI_API_KEY_HERE',
-    openai: '_aI3NKYBdH5rVsvtK',
+    openai: 'aI3NKYBdH5rVsvtK',
     deepseek: 'PASTE_DEEPSEEK_API_KEY_HERE'
   },
   models: {
