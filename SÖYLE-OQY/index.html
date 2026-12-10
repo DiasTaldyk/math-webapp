@@ -12,9 +12,26 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
-
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+ 
 </head><body><div id="app" class="app"></div><script>
-const KEY='soyle-oqy-v1';const starter={students:[{id:'s1',name:'Айару',grade:2,code:'1011'},{id:'s2',name:'Нұрасыл',grade:2,code:'1012'},{id:'s3',name:'Аяла',grade:2,code:'1013'},{id:'s4',name:'Әлихан',grade:2,code:'1014'},{id:'s5',name:'Інжу',grade:2,code:'1015'}],tasks:[],submissions:[],words:[],awards:[]};
+const KEY='soyle-oqy-v1';
+// Telegram WebApp инициализациясы
+if (window.Telegram && window.Telegram.WebApp) {
+    const tg = window.Telegram.WebApp;
+    tg.ready();          // Telegram-ға бет дайын екенін хабарлау
+    tg.expand();         // Қосымшаны толық экранға жаю (қаласаң)
+
+    // initData бар-жоғын тексеру (пайдаланушы Telegram арқылы кіргенін білдіреді)
+    if (!tg.initData) {
+        console.warn("Telegram initData жоқ. Қосымша Telegram сыртында ашылуы мүмкін.");
+        // Қаласаң, осында пайдаланушыға хабарлама көрсетуге болады:
+        // alert("Бұл қосымшаны Telegram ішінен ашыңыз.");
+    }
+} else {
+    console.warn("Telegram WebApp скрипті жүктелмеген немесе қосымша Telegram сыртында ашылған.");
+}
+const starter={students:[{id:'s1',name:'Айару',grade:2,code:'1011'},{id:'s2',name:'Нұрасыл',grade:2,code:'1012'},{id:'s3',name:'Аяла',grade:2,code:'1013'},{id:'s4',name:'Әлихан',grade:2,code:'1014'},{id:'s5',name:'Інжу',grade:2,code:'1015'}],tasks:[],submissions:[],words:[],awards:[]};
 let db;try{db=JSON.parse(localStorage.getItem(KEY))||structuredClone(starter)}catch(e){db=JSON.parse(JSON.stringify(starter))}// Бұрынғы қате 40 суретті тапсырманы ғана тазалау; оқушы жұмыстары сақталады.
 if(Array.isArray(db.tasks)){db.tasks=db.tasks.filter(t=>!/^pic[1-4]_(?:[1-9]|10)$/.test(String(t.id))&&!['t1','t2'].includes(String(t.id)));localStorage.setItem(KEY,JSON.stringify(db));}
 // Демо-профильдер мен алдын ала толтырылған тапсырмалар автоматты қосылмайды.
